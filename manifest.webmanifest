@@ -1,0 +1,17 @@
+{
+  "name": "实况工坊 · 视频转 iPhone 实况照片",
+  "short_name": "实况工坊",
+  "description": "在 iPhone Safari 里把视频变成苹果实况照片（Live Photo）。本地处理，不上传，不重编码。",
+  "lang": "zh-CN",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#f4f5f8",
+  "theme_color": "#0a84ff",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/apple-touch-icon.png", "sizes": "180x180", "type": "image/png", "purpose": "any" }
+  ]
+}

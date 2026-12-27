@@ -1,0 +1,1830 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#f4f5f8" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0a0a0c" media="(prefers-color-scheme: dark)">
+<meta name="description" content="在 iPhone Safari 里把一段视频变成苹果实况照片（Live Photo）。本地处理，不上传，不压缩，生成 JPG + MOV 配对文件。">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="实况工坊">
+<meta name="format-detection" content="telephone=no">
+<meta name="mobile-web-app-capable" content="yes">
+<title>实况工坊 · 视频转 iPhone 实况照片</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%230a84ff'/%3E%3Ccircle cx='32' cy='32' r='20' fill='none' stroke='%23fff' stroke-width='3' stroke-dasharray='3 5'/%3E%3Ccircle cx='32' cy='32' r='11' fill='none' stroke='%23fff' stroke-width='3'/%3E%3Ccircle cx='32' cy='32' r='4' fill='%23fff'/%3E%3C/svg%3E">
+<style>
+  :root{
+    color-scheme: light dark;
+    --bg:#f4f5f8;
+    --card:#ffffff;
+    --text:#14161b;
+    --text-2:#5d636e;
+    --text-3:#9298a4;
+    --line:rgba(20,22,28,.08);
+    --line-2:rgba(20,22,28,.16);
+    --track:#e4e7ee;
+    --blue:#0a84ff;
+    --blue-deep:#0070e0;
+    --indigo:#5e5ce6;
+    --purple:#bf5af2;
+    --green:#34c759;
+    --green-deep:#248a3d;
+    --orange:#ff9f0a;
+    --red:#ff3b30;
+    --shadow:0 24px 60px rgba(30,40,70,.12), 0 1px 2px rgba(20,30,60,.04);
+    --shadow-soft:0 8px 24px rgba(30,40,70,.08);
+    --glass:rgba(255,255,255,.78);
+    --tint:rgba(10,132,255,.10);
+    --warn-bg:rgba(255,159,10,.12);
+    --warn-text:#8a5a00;
+    --good-bg:rgba(52,199,89,.12);
+    --good-text:#1d7a32;
+    --radius:24px;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#0a0a0c;
+      --card:#1c1c1f;
+      --text:#f5f6f8;
+      --text-2:#a0a6b0;
+      --text-3:#6f7580;
+      --line:rgba(255,255,255,.08);
+      --line-2:rgba(255,255,255,.18);
+      --track:#2c2e35;
+      --green-deep:#5ee17a;
+      --warn-text:#f7c45a;
+      --good-text:#5ee17a;
+      --warn-bg:rgba(255,159,10,.14);
+      --good-bg:rgba(52,199,89,.16);
+      --glass:rgba(28,28,32,.78);
+      --tint:rgba(10,132,255,.16);
+      --shadow:0 24px 60px rgba(0,0,0,.48), 0 1px 0 rgba(255,255,255,.03);
+      --shadow-soft:0 8px 24px rgba(0,0,0,.32);
+    }
+  }
+  *{box-sizing:border-box}
+  html{-webkit-text-size-adjust:100%}
+  html,body{margin:0;padding:0}
+  body{
+    min-height:100vh; min-height:100dvh;
+    background:var(--bg); color:var(--text);
+    font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","SF Pro Display","PingFang SC","Hiragino Sans GB","Helvetica Neue",Arial,sans-serif;
+    font-size:16px; line-height:1.45;
+    -webkit-font-smoothing:antialiased; -moz-osx-font-smoothing:grayscale;
+    overflow-x:hidden;
+  }
+  [hidden]{display:none !important}
+  button,input,select,textarea{font:inherit}
+  button{color:inherit;background:none;border:0;padding:0;cursor:pointer; -webkit-tap-highlight-color:transparent}
+  button:disabled{cursor:default}
+  a{color:inherit}
+  img,svg,video,canvas{display:block}
+  h1,h2,h3,p{margin:0}
+  .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+  :focus-visible{outline:3px solid rgba(10,132,255,.45);outline-offset:2px}
+
+  .ambient{position:fixed;inset:0;z-index:0;pointer-events:none;
+    background:
+      radial-gradient(58% 40% at 50% -8%, rgba(10,132,255,.20), transparent 72%),
+      radial-gradient(36% 28% at 102% 16%, rgba(191,90,242,.12), transparent 72%),
+      radial-gradient(30% 24% at -4% 32%, rgba(52,199,89,.08), transparent 72%);
+  }
+  @media (prefers-color-scheme: dark){
+    .ambient{background:
+      radial-gradient(58% 40% at 50% -8%, rgba(10,132,255,.20), transparent 72%),
+      radial-gradient(36% 28% at 102% 16%, rgba(191,90,242,.12), transparent 72%);}
+  }
+  .app{position:relative;z-index:1;width:100%;max-width:560px;margin:0 auto;padding:calc(14px + env(safe-area-inset-top)) 20px calc(48px + env(safe-area-inset-bottom))}
+
+  .appbar{display:flex;align-items:center;justify-content:space-between;padding:6px 2px 0}
+  .brand{display:flex;align-items:center;gap:10px;text-decoration:none;color:inherit}
+  .brand-mark{width:38px;height:38px;border-radius:12px;background:linear-gradient(145deg,#0a84ff,#5e5ce6 65%,#bf5af2);display:grid;place-items:center;color:#fff;box-shadow:0 6px 16px rgba(10,132,255,.28)}
+  .brand-mark svg{width:24px;height:24px}
+  .brand-name{font-size:17px;font-weight:750;letter-spacing:-.02em;line-height:1.15}
+  .brand-sub{font-size:9.5px;letter-spacing:.15em;color:var(--text-3);font-weight:600;margin-top:2px}
+  .icon-btn{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;background:var(--card);border:1px solid var(--line);color:var(--text-2);box-shadow:0 1px 1px rgba(0,0,0,.02)}
+  .icon-btn svg{width:20px;height:20px}
+
+  .stepbar{display:flex;align-items:center;gap:8px;margin:18px 4px 22px}
+  .step{display:flex;align-items:center;gap:6px;font-size:12px;font-weight:600;color:var(--text-3);white-space:nowrap;transition:color .25s}
+  .step .num{width:22px;height:22px;border-radius:50%;display:grid;place-items:center;background:var(--track);font-size:11px;font-weight:700;color:var(--text-3);transition:all .25s}
+  .step.is-active{color:var(--text)}
+  .step.is-active .num{background:var(--blue);color:#fff;box-shadow:0 3px 10px rgba(10,132,255,.3)}
+  .step.is-done{color:var(--text-2)}
+  .step.is-done .num{background:var(--tint);color:var(--blue)}
+  .stepline{flex:1;height:2px;border-radius:2px;background:var(--track)}
+
+  .screen{animation:screenIn .36s cubic-bezier(.2,.8,.2,1)}
+  @keyframes screenIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+
+  .eyebrow{display:inline-flex;align-items:center;gap:7px;font-size:11.5px;font-weight:700;letter-spacing:.1em;color:var(--blue);background:var(--tint);border-radius:999px;padding:6px 12px}
+  .eyebrow-dot{width:7px;height:7px;border-radius:50%;background:var(--blue);box-shadow:0 0 0 3px rgba(10,132,255,.16)}
+  .hero{padding-top:10px}
+  .hero-title{font-size:clamp(2.45rem,10.5vw,3.35rem);line-height:1.03;letter-spacing:-.045em;font-weight:800;margin:16px 0 14px}
+  .grad-text{background:linear-gradient(108deg,#0a84ff 0%,#6d6bff 45%,#c14cff 100%);-webkit-background-clip:text;background-clip:text;color:transparent}
+  .hero-lede{font-size:15.5px;color:var(--text-2);line-height:1.6;margin:0 0 22px;max-width:34em}
+
+  .pick-card{position:relative;display:flex;align-items:center;gap:15px;padding:19px 18px;border-radius:26px;text-decoration:none;color:#fff;overflow:hidden;
+    background:linear-gradient(132deg,#0a84ff 0%,#4578ff 48%,#7059ff 100%);
+    box-shadow:0 18px 40px rgba(10,110,255,.32), inset 0 1px 0 rgba(255,255,255,.22);
+    transition:transform .16s cubic-bezier(.2,.9,.3,1), box-shadow .16s;
+  }
+  .pick-card:active{transform:scale(.985);box-shadow:0 8px 22px rgba(10,110,255,.28)}
+  .pick-card::before{content:"";position:absolute;right:-40px;top:-80px;width:210px;height:210px;border-radius:50%;background:radial-gradient(circle,rgba(255,255,255,.22),transparent 62%);pointer-events:none}
+  .pick-icon{width:58px;height:58px;flex:0 0 58px;border-radius:18px;background:rgba(255,255,255,.18);display:grid;place-items:center;box-shadow:inset 0 0 0 1px rgba(255,255,255,.2)}
+  .pick-icon svg{width:38px;height:38px}
+  .pick-copy{flex:1;display:flex;flex-direction:column;gap:3px;min-width:0}
+  .pick-title{font-size:21px;font-weight:750;letter-spacing:-.02em}
+  .pick-sub{font-size:12.5px;opacity:.8}
+  .pick-go{width:34px;height:34px;border-radius:50%;background:rgba(255,255,255,.18);display:grid;place-items:center;flex:0 0 34px}
+  .pick-go svg{width:18px;height:18px}
+  .pick-foot{display:flex;justify-content:center;align-items:center;gap:7px;flex-wrap:wrap;color:var(--text-3);font-size:11.5px;margin:12px 2px 0}
+  .pick-foot i{font-style:normal;opacity:.5}
+
+  .trust-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:18px}
+  .trust{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px 8px;text-align:center;box-shadow:0 1px 1px rgba(0,0,0,.02)}
+  .trust svg{width:18px;height:18px;margin:0 auto 6px;color:var(--blue)}
+  .trust b{display:block;font-size:11.5px;font-weight:700}
+  .trust span{display:block;font-size:10px;color:var(--text-3);margin-top:2px;line-height:1.3}
+
+  .section-head{display:flex;align-items:center;justify-content:space-between;margin:28px 4px 10px}
+  .section-head h2{font-size:16px;font-weight:700;letter-spacing:-.01em}
+  .link-btn{font-size:13px;font-weight:600;color:var(--blue)}
+  .history-list{display:flex;flex-direction:column;gap:7px}
+  .hist{display:flex;align-items:center;gap:11px;padding:9px 10px;background:var(--card);border:1px solid var(--line);border-radius:17px;cursor:pointer}
+  .hist:active{background:var(--tint)}
+  .hist-thumb{width:45px;height:45px;border-radius:11px;object-fit:cover;background:var(--track);flex:0 0 45px}
+  .hist-body{flex:1;min-width:0}
+  .hist-name{font-size:13.5px;font-weight:650;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .hist-meta{font-size:11px;color:var(--text-3);margin-top:2px}
+  .hist-del{width:32px;height:32px;border-radius:50%;display:grid;place-items:center;color:var(--text-3);flex:0 0 32px}
+  .hist-del svg{width:15px;height:15px}
+
+  .edit-top{display:flex;align-items:center;justify-content:space-between;margin:2px 2px 10px}
+  .text-btn{display:inline-flex;align-items:center;gap:4px;font-size:14px;font-weight:600;color:var(--blue);padding:6px 0}
+  .text-btn svg{width:16px;height:16px}
+  .codec-chip{font-size:11px;font-weight:700;letter-spacing:.05em;color:var(--text-2);background:var(--card);border:1px solid var(--line);border-radius:999px;padding:5px 10px}
+
+  .preview-card{position:relative;border-radius:26px;overflow:hidden;background:#000;box-shadow:0 20px 55px rgba(15,24,45,.22)}
+  .preview-card video{width:100%;height:min(58vh,520px);object-fit:contain;background:#000}
+  .preview-card::after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(180deg,rgba(0,0,0,.20) 0%,transparent 22%,transparent 70%,rgba(0,0,0,.38) 100%)}
+  .preview-top{position:absolute;top:13px;left:13px;right:13px;display:flex;align-items:center;justify-content:space-between;z-index:2}
+  .live-badge{display:inline-flex;align-items:center;gap:5px;font-size:11px;font-weight:800;letter-spacing:.08em;color:#16181d;background:rgba(255,255,255,.92);border-radius:8px;padding:4px 8px 4px 6px;line-height:1.2}
+  .live-badge svg{width:13px;height:13px}
+  .duration-chip{font-size:11.5px;font-weight:650;color:#fff;background:rgba(20,22,28,.42);border:1px solid rgba(255,255,255,.16);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);border-radius:999px;padding:4px 10px}
+  .preview-bottom{position:absolute;left:13px;right:13px;bottom:12px;display:flex;align-items:center;gap:10px;z-index:2}
+  .play-fab{width:44px;height:44px;border-radius:50%;background:rgba(255,255,255,.2);border:1px solid rgba(255,255,255,.28);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);display:grid;place-items:center;color:#fff}
+  .play-fab svg{width:19px;height:19px}
+  .preview-tip{font-size:11.5px;color:rgba(255,255,255,.82);font-weight:500}
+  .file-line{font-size:12px;color:var(--text-3);margin:10px 4px 16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+  .card{background:var(--card);border:1px solid var(--line);border-radius:22px;padding:16px 16px 14px;box-shadow:0 1px 1px rgba(0,0,0,.02)}
+  .card + .card{margin-top:10px}
+  .card-head{display:flex;align-items:flex-start;justify-content:space-between;gap:10px}
+  .eyebrow-small{font-size:10.5px;font-weight:700;letter-spacing:.09em;color:var(--text-3)}
+  .time-readout{font-size:27px;font-weight:750;font-variant-numeric:tabular-nums;letter-spacing:-.02em;margin-top:2px;line-height:1.1}
+  .small-btn{font-size:12px;font-weight:600;color:var(--blue);background:var(--tint);border-radius:999px;padding:7px 11px;white-space:nowrap}
+  .film{display:flex;height:50px;border-radius:11px;overflow:hidden;background:var(--track);position:relative;margin-top:12px;cursor:pointer;touch-action:none}
+  .film-strip{display:flex;width:100%;height:100%}
+  .film-cell{flex:1;height:100%;background-size:cover;background-position:center;background-color:var(--track)}
+  .film-marker{position:absolute;top:0;bottom:0;width:3px;margin-left:-1.5px;background:#fff;border-radius:2px;box-shadow:0 0 0 1.5px var(--blue), 0 2px 8px rgba(0,0,0,.35);pointer-events:none;left:50%}
+  .range{-webkit-appearance:none;appearance:none;width:100%;height:36px;background:transparent;margin:4px 0 0}
+  .range::-webkit-slider-runnable-track{height:6px;border-radius:999px;background:linear-gradient(to right,var(--blue) 0,var(--blue) var(--fill,50%),var(--track) var(--fill,50%),var(--track) 100%)}
+  .range::-webkit-slider-thumb{-webkit-appearance:none;width:28px;height:28px;border-radius:50%;background:#fff;border:1px solid rgba(0,0,0,.06);box-shadow:0 2px 8px rgba(0,0,0,.22),0 0 0 1px rgba(0,0,0,.04);margin-top:-11px}
+  .range::-moz-range-track{height:6px;border-radius:999px;background:var(--track)}
+  .range::-moz-range-progress{height:6px;border-radius:999px;background:var(--blue)}
+  .range::-moz-range-thumb{width:28px;height:28px;border:0;border-radius:50%;background:#fff;box-shadow:0 2px 8px rgba(0,0,0,.22)}
+  .range-ends{display:flex;justify-content:space-between;font-size:10.5px;color:var(--text-3);font-variant-numeric:tabular-nums}
+  .card-note{font-size:12px;color:var(--text-3);margin-top:8px;line-height:1.5}
+
+  .settings-card{padding-top:4px;padding-bottom:4px}
+  .setting-row{display:flex;justify-content:space-between;align-items:center;gap:14px;padding:12px 0;border-top:1px solid var(--line)}
+  .setting-row:first-child{border-top:0}
+  .setting-name{font-size:14px;font-weight:600}
+  .setting-desc{font-size:11.5px;color:var(--text-3);margin-top:1px}
+  .setting-val{font-size:13.5px;font-weight:600;color:var(--text-2);white-space:nowrap;font-variant-numeric:tabular-nums}
+  .value-chip{font-size:11px;font-weight:700;border-radius:999px;padding:4px 9px}
+  .value-chip.good{color:var(--good-text);background:var(--good-bg)}
+  .notice{border-radius:14px;padding:11px 13px;font-size:12.5px;line-height:1.5;margin-top:10px}
+  .notice.warn{color:var(--warn-text);background:var(--warn-bg)}
+  .notice.error{color:var(--red);background:rgba(255,59,48,.1)}
+
+  .action-area{margin-top:16px}
+  .btn{display:flex;width:100%;align-items:center;justify-content:center;gap:8px;min-height:52px;border-radius:16px;font-size:16.5px;font-weight:650;letter-spacing:-.01em;transition:transform .14s cubic-bezier(.2,.9,.3,1),opacity .14s,background .14s}
+  .btn:active{transform:scale(.985)}
+  .btn svg{width:20px;height:20px;flex:0 0 20px}
+  .btn-primary{background:var(--blue);color:#fff;box-shadow:0 10px 26px rgba(10,132,255,.30)}
+  .btn-primary:active{background:var(--blue-deep)}
+  .btn-primary:disabled{opacity:.45;box-shadow:none}
+  .btn-soft{background:var(--card);border:1px solid var(--line-2);color:var(--text)}
+  .btn-lg{min-height:56px;font-size:17px}
+  .action-note{text-align:center;color:var(--text-3);font-size:11.5px;margin-top:9px}
+  .btn-row{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-top:9px}
+
+  .success-row{display:flex;align-items:center;gap:12px;margin:2px 2px 14px}
+  .check-bubble{width:44px;height:44px;flex:0 0 44px;border-radius:50%;background:var(--good-bg);color:var(--green);display:grid;place-items:center}
+  .check-bubble svg{width:22px;height:22px}
+  .page-h{font-size:24px;font-weight:780;letter-spacing:-.03em;line-height:1.15}
+  .page-sub{font-size:12.5px;color:var(--text-3);margin-top:3px}
+  .live-card{position:relative;border-radius:26px;overflow:hidden;background:#000;box-shadow:0 20px 55px rgba(15,24,45,.22);width:100%;max-height:62vh;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:none}
+  .live-card img,.live-card video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+  .live-card video{opacity:0;pointer-events:none}
+  .live-card.is-playing video{opacity:1}
+  .live-card .live-badge{position:absolute;top:13px;left:13px;z-index:2}
+  .press-pill{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);z-index:2;font-size:12px;font-weight:600;color:#fff;background:rgba(20,22,28,.5);border:1px solid rgba(255,255,255,.18);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);border-radius:999px;padding:7px 13px;white-space:nowrap;opacity:1;transition:opacity .2s}
+  .live-card.is-playing .press-pill{opacity:0}
+  .stat-row{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px}
+  .stat{background:var(--card);border:1px solid var(--line);border-radius:15px;padding:10px 8px;text-align:center}
+  .stat-k{display:block;font-size:10.5px;color:var(--text-3);font-weight:600;letter-spacing:.04em}
+  .stat-v{display:block;font-size:14px;font-weight:650;margin-top:2px;font-variant-numeric:tabular-nums}
+  .result-name{font-size:11.5px;color:var(--text-3);text-align:center;margin-top:10px;word-break:break-all}
+  .share-instruction{display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap;margin-top:12px;background:var(--tint);border-radius:14px;padding:10px 12px;font-size:12.5px;color:var(--blue);font-weight:600;line-height:1.45}
+  .share-instruction .n{display:inline-grid;place-items:center;width:19px;height:19px;border-radius:50%;background:var(--blue);color:#fff;font-size:11px;font-weight:700;flex:0 0 19px}
+  .share-instruction em{font-style:normal;opacity:.75;font-weight:500}
+  .result-actions{margin-top:14px}
+  .download-links{display:flex;justify-content:center;align-items:center;gap:10px;flex-wrap:wrap;margin-top:12px}
+  .download-links button{font-size:12.5px;color:var(--blue);font-weight:600;text-decoration:underline;text-underline-offset:2px}
+  .download-links i{font-style:normal;color:var(--text-3)}
+  .mini-actions{display:flex;justify-content:center;gap:14px;margin-top:20px;font-size:13px;color:var(--text-3)}
+  .mini-actions button{color:var(--text-2);font-weight:600}
+  .faq{margin-top:18px;border-top:1px solid var(--line);padding-top:12px}
+  .faq summary{font-size:13.5px;font-weight:600;cursor:pointer;color:var(--text-2);list-style:none}
+  .faq summary::-webkit-details-marker{display:none}
+  .faq summary::after{content:"＋";float:right;color:var(--text-3)}
+  .faq[open] summary::after{content:"－"}
+  .faq p{font-size:12.5px;color:var(--text-3);line-height:1.65;margin-top:8px}
+
+  .layer{position:fixed;inset:0;z-index:100;display:flex;align-items:center;justify-content:center;padding:18px;background:rgba(8,10,14,.46);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px)}
+  .progress-sheet{width:min(100%,340px);background:var(--card);border-radius:30px;padding:32px 24px 22px;text-align:center;box-shadow:var(--shadow)}
+  .ring{width:132px;height:132px;margin:0 auto 15px;position:relative}
+  .ring svg{width:100%;height:100%;transform:rotate(-90deg)}
+  .ring circle{fill:none;stroke-width:10;stroke-linecap:round}
+  .ring .ring-bg{stroke:var(--track)}
+  .ring .ring-fg{stroke:var(--blue);stroke-dasharray:326.73;stroke-dashoffset:326.73;transition:stroke-dashoffset .25s ease}
+  .ring-center{position:absolute;inset:0;display:flex;align-items:baseline;justify-content:center;padding-top:45px}
+  .ring-pct{font-size:33px;font-weight:750;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+  .ring-unit{font-size:13px;color:var(--text-3);font-weight:600;margin-left:1px}
+  .progress-title{font-size:19px;font-weight:700;letter-spacing:-.02em}
+  .progress-label{font-size:13px;color:var(--text-3);margin-top:6px;min-height:1.4em}
+  .cancel-btn{margin-top:18px;color:var(--text-2);font-size:15px;font-weight:600;padding:10px 20px;border-radius:999px;background:var(--track)}
+
+  .loading-card{background:var(--card);border-radius:24px;padding:24px 28px;display:flex;align-items:center;gap:14px;box-shadow:var(--shadow)}
+  .spinner{width:24px;height:24px;border-radius:50%;border:3px solid var(--track);border-top-color:var(--blue);animation:spin .8s linear infinite}
+  @keyframes spin{to{transform:rotate(360deg)}}
+  .loading-text{font-size:14.5px;font-weight:600}
+
+  .sheet{width:100%;max-width:540px;max-height:86vh;max-height:86dvh;overflow:auto;-webkit-overflow-scrolling:touch;background:var(--card);border-radius:28px;box-shadow:var(--shadow);padding:10px 22px calc(24px + env(safe-area-inset-bottom))}
+  .sheet-grab{width:38px;height:5px;border-radius:999px;background:var(--line-2);margin:6px auto 10px}
+  .sheet-head{display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;background:var(--card);padding:4px 0 10px;z-index:1}
+  .sheet-head h2{font-size:20px;font-weight:750;letter-spacing:-.02em}
+  .sheet-close{width:34px;height:34px;border-radius:50%;background:var(--track);color:var(--text-2);display:grid;place-items:center}
+  .sheet-close svg{width:16px;height:16px}
+  .sheet h3{font-size:14.5px;font-weight:700;margin:18px 0 6px}
+  .sheet p,.sheet li{font-size:13px;color:var(--text-2);line-height:1.65}
+  .sheet ol,.sheet ul{margin:4px 0 0;padding-left:20px}
+  .sheet li{margin:4px 0}
+  .kbd{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11px;background:var(--track);border-radius:5px;padding:1px 5px;overflow-wrap:anywhere}
+  .sheet .tip{background:var(--tint);border-radius:12px;padding:10px 12px;font-size:12.5px;color:var(--text-2);margin-top:10px}
+  .sheet code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11px;background:var(--track);border-radius:4px;padding:1px 4px;word-break:break-all}
+
+  .toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom));transform:translate(-50%,18px);opacity:0;pointer-events:none;z-index:200;max-width:calc(100vw - 40px);background:rgba(28,30,36,.94);color:#fff;border-radius:999px;padding:10px 16px;font-size:13.5px;font-weight:500;text-align:center;transition:opacity .2s,transform .2s;box-shadow:0 10px 30px rgba(0,0,0,.25)}
+  .toast.is-on{opacity:1;transform:translate(-50%,0)}
+
+  .footer{margin:34px 0 0;text-align:center;color:var(--text-3);font-size:10.5px;line-height:1.7}
+  .footer button{color:inherit;text-decoration:underline;text-underline-offset:2px;font-size:inherit}
+  @media (max-width:360px){
+    .app{padding-left:16px;padding-right:16px}
+    .trust span{display:none}
+    .trust{padding:10px 4px}
+    .pick-icon{width:50px;height:50px;flex-basis:50px}
+    .pick-title{font-size:19px}
+  }
+  @media (prefers-reduced-motion:reduce){
+    *,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important}
+  }
+</style>
+</head>
+<body>
+<div class="ambient" aria-hidden="true"></div>
+<div class="app">
+  <header class="appbar">
+    <a class="brand" href="#" id="brandHome" aria-label="实况工坊 首页">
+      <span class="brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.8">
+          <circle cx="16" cy="16" r="12.5" stroke-dasharray="2 3.4"/><circle cx="16" cy="16" r="7"/><circle cx="16" cy="16" r="2.4" fill="currentColor" stroke="none"/>
+        </svg>
+      </span>
+      <span class="brand-text">
+        <span class="brand-name">实况工坊</span>
+        <span class="brand-sub">LIVE PHOTO STUDIO</span>
+      </span>
+    </a>
+    <button class="icon-btn" id="helpBtn" type="button" aria-label="使用帮助">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M9.8 9.4a2.4 2.4 0 1 1 3.4 2.2c-.8.4-1.2.9-1.2 1.9"/><circle cx="12" cy="16.9" r=".7" fill="currentColor" stroke="none"/></svg>
+    </button>
+  </header>
+
+  <nav class="stepbar" aria-label="步骤">
+    <div class="step is-active" data-step="1"><span class="num">1</span><span>选择</span></div>
+    <span class="stepline"></span>
+    <div class="step" data-step="2"><span class="num">2</span><span>调整</span></div>
+    <span class="stepline"></span>
+    <div class="step" data-step="3"><span class="num">3</span><span>导出</span></div>
+  </nav>
+
+  <main>
+    <!-- ============ STEP 1 · SELECT ============ -->
+    <section class="screen" id="screenPick">
+      <div class="hero">
+        <span class="eyebrow"><span class="eyebrow-dot"></span>iPhone 实况照片生成器</span>
+        <h1 class="hero-title">把视频，<br>变成<span class="grad-text">会动的照片</span>。</h1>
+        <p class="hero-lede">选一段视频，在 iPhone 相册里长按就能播放。全程本地处理，视频不会离开你的手机。</p>
+      </div>
+
+      <label class="pick-card" for="fileInput">
+        <span class="pick-icon" aria-hidden="true">
+          <svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round">
+            <circle cx="24" cy="24" r="19" stroke-dasharray="3 5"/><circle cx="24" cy="24" r="10.5"/><circle cx="24" cy="24" r="4" fill="currentColor" stroke="none"/>
+          </svg>
+        </span>
+        <span class="pick-copy">
+          <span class="pick-title">选择视频</span>
+          <span class="pick-sub">从「照片」或「文件」里选一段</span>
+        </span>
+        <span class="pick-go" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg>
+        </span>
+      </label>
+      <input id="fileInput" class="sr-only" type="file" accept="video/*,.mp4,.mov,.m4v">
+      <div class="pick-foot"><span>MP4 / MOV</span><i>·</i><span>H.264 / HEVC</span><i>·</i><span>≤ 10 秒</span><i>·</i><span>原画质不重编码</span></div>
+
+      <div class="trust-grid" aria-label="特点">
+        <div class="trust">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="10" width="14" height="10" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>
+          <b>本机处理</b><span>不上传，不联网</span>
+        </div>
+        <div class="trust">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l7 4v5c0 4.5-3 7.7-7 9-4-1.3-7-4.5-7-9V7z"/><path d="M8.5 12l2.5 2.5 4.5-5"/></svg>
+          <b>无损</b><span>视频流原样复制</span>
+        </div>
+        <div class="trust">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h4l2-6 4 12 2-6h4"/></svg>
+          <b>配对元数据</b><span>AssetIdentifier</span>
+        </div>
+      </div>
+
+      <section class="history-block" id="historyBlock" hidden aria-labelledby="historyTitle">
+        <div class="section-head"><h2 id="historyTitle">最近生成</h2><button class="link-btn" id="clearHistoryBtn" type="button">清空</button></div>
+        <div class="history-list" id="historyList"></div>
+      </section>
+    </section>
+
+    <!-- ============ STEP 2 · EDIT ============ -->
+    <section class="screen" id="screenEdit" hidden>
+      <div class="edit-top">
+        <button class="text-btn" id="changeFileBtn" type="button">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>更换视频
+        </button>
+        <span class="codec-chip" id="codecChip">H.264</span>
+      </div>
+
+      <div class="preview-card">
+        <video id="video" muted playsinline loop preload="auto" aria-label="视频预览"></video>
+        <div class="preview-top">
+          <span class="live-badge" aria-hidden="true">
+            <svg viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.3"><circle cx="7" cy="7" r="6" stroke-dasharray="1.3 1.8"/><circle cx="7" cy="7" r="3.2"/><circle cx="7" cy="7" r="1.1" fill="currentColor" stroke="none"/></svg>LIVE
+          </span>
+          <span class="duration-chip" id="previewClock">00:00.0</span>
+        </div>
+        <div class="preview-bottom">
+          <button class="play-fab" id="playBtn" type="button" aria-label="播放或暂停预览">
+            <svg id="playIconPlay" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.5v13l11-6.5z"/></svg>
+            <svg id="playIconPause" viewBox="0 0 24 24" fill="currentColor" hidden><rect x="6.5" y="5" width="4" height="14" rx="1"/><rect x="13.5" y="5" width="4" height="14" rx="1"/></svg>
+          </button>
+          <span class="preview-tip">拖动时间轴选封面帧</span>
+        </div>
+      </div>
+      <p class="file-line" id="editFileLine"></p>
+
+      <div class="card timeline-card">
+        <div class="card-head">
+          <div>
+            <div class="eyebrow-small">封面帧 · KEY PHOTO</div>
+            <div class="time-readout" id="stillTimeText">00:01.2</div>
+          </div>
+          <button class="small-btn" id="centerBtn" type="button">用中间帧</button>
+        </div>
+        <div class="film" id="film" aria-label="视频时间轴">
+          <div class="film-strip" id="filmStrip"></div>
+          <div class="film-marker" id="filmMarker"></div>
+        </div>
+        <input class="range" id="stillRange" type="range" min="0" max="1" value="0.5" step="0.05" aria-label="封面帧时间">
+        <div class="range-ends"><span>00:00.0</span><span id="rangeMax">00:03.0</span></div>
+        <p class="card-note">相册静止时显示的帧。长按播放会从这里开始。</p>
+      </div>
+
+      <div class="card settings-card">
+        <div class="setting-row"><div><div class="setting-name">输出画质</div><div class="setting-desc">视频流原样复制，不重编码</div></div><span class="value-chip good">无损</span></div>
+        <div class="setting-row"><div><div class="setting-name">声音</div><div class="setting-desc">保留原声，不转码</div></div><span class="setting-val">保留</span></div>
+        <div class="setting-row"><div><div class="setting-name">视频时长</div></div><span class="setting-val" id="settingDuration">00:00.0</span></div>
+        <div class="setting-row"><div><div class="setting-name">预计大小</div></div><span class="setting-val" id="settingSize">0 MB</span></div>
+      </div>
+
+      <div class="notice warn" id="durationWarning" hidden></div>
+      <div class="notice error" id="editError" hidden></div>
+
+      <div class="action-area">
+        <button class="btn btn-primary btn-lg" id="makeBtn" type="button">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5" stroke-dasharray="2 3"/><circle cx="12" cy="12" r="3.2"/><path d="M12 3.5v2M20.5 12h-2M12 20.5v-2M3.5 12h2"/></svg>
+          生成实况照片
+        </button>
+        <p class="action-note">输出：JPG 封面 + MOV 视频，共享同一个配对 ID</p>
+      </div>
+    </section>
+
+    <!-- ============ STEP 3 · RESULT ============ -->
+    <section class="screen" id="screenResult" hidden>
+      <div class="success-row">
+        <span class="check-bubble" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>
+        </span>
+        <div>
+          <h1 class="page-h">实况照片已生成</h1>
+          <p class="page-sub" id="resultSub">JPG + MOV 已写入同一个配对 ID</p>
+        </div>
+      </div>
+
+      <div class="live-card" id="liveCard" aria-label="实况照片预览，按住查看动态效果">
+        <img id="resultPhoto" alt="实况照片封面">
+        <video id="resultVideo" muted playsinline preload="metadata" loop></video>
+        <span class="live-badge" aria-hidden="true">
+          <svg viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.3"><circle cx="7" cy="7" r="6" stroke-dasharray="1.3 1.8"/><circle cx="7" cy="7" r="3.2"/><circle cx="7" cy="7" r="1.1" fill="currentColor" stroke="none"/></svg>LIVE
+        </span>
+        <span class="press-pill" id="pressPill">按住预览</span>
+      </div>
+
+      <div class="stat-row">
+        <div class="stat"><span class="stat-k">时长</span><span class="stat-v" id="resultDuration">--</span></div>
+        <div class="stat"><span class="stat-k">分辨率</span><span class="stat-v" id="resultRes">--</span></div>
+        <div class="stat"><span class="stat-k">文件</span><span class="stat-v" id="resultSize">--</span></div>
+      </div>
+      <p class="result-name" id="resultName"></p>
+
+      <div class="share-instruction" id="shareInstruction">
+        <span class="n">1</span>点「保存到相册」<span class="n">2</span>在分享面板里选「存储 2 项」<em>iOS 会自动合并</em>
+      </div>
+
+      <div class="result-actions">
+        <button class="btn btn-primary btn-lg" id="saveBtn" type="button">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4m0 0L7.5 8.5M12 4l4.5 4.5"/><path d="M4 15.5V19a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3.5"/></svg>
+          保存到相册
+        </button>
+        <div class="btn-row">
+          <button class="btn btn-soft" id="shareBtn" type="button">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V3m0 0L8 7m4-4l4 4"/><path d="M5 12v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/></svg>
+            分享
+          </button>
+          <button class="btn btn-soft" id="downloadPvtBtn" type="button">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v12m0 0l-4-4m4 4l4-4"/><path d="M4 20h16"/></svg>
+            下载 .pvt.zip
+          </button>
+        </div>
+      </div>
+      <div class="download-links">
+        <button id="downloadLivpBtn" type="button">下载 .livp（备用）</button><i>·</i><button id="resultHelpBtn" type="button">如何导入相册？</button>
+      </div>
+
+      <div class="mini-actions">
+        <button id="editAgainBtn" type="button">重新编辑</button><span>·</span><button id="startOverBtn" type="button">再做一个</button>
+      </div>
+
+      <details class="faq">
+        <summary>为什么分享时要选「存储 2 项」？</summary>
+        <p>实况照片不是单个文件：它是一张 JPG 和一段 MOV，靠内部相同的 UUID 配成一对。iOS 的分享面板只有在一次收到这两个文件时，才会把它们合成一张可长按的实况照片。请一次选择「存储 2 项」。</p>
+      </details>
+    </section>
+  </main>
+
+  <p class="footer">全程本地处理 · 无网络请求 · 不存储任何视频<br>在 Safari 点「分享」→「添加到主屏幕」可全屏使用<br>参考 Apple Live Photo 文件格式 · 开源核心来自 LivePhoto Maker (MIT)</p>
+</div>
+
+<!-- ============ PROGRESS LAYER ============ -->
+<div class="layer" id="progressLayer" role="dialog" aria-modal="true" aria-labelledby="progressTitle" hidden>
+  <div class="progress-sheet">
+    <div class="ring">
+      <svg viewBox="0 0 120 120" aria-hidden="true">
+        <circle class="ring-bg" cx="60" cy="60" r="52"></circle>
+        <circle class="ring-fg" id="progressRing" cx="60" cy="60" r="52"></circle>
+      </svg>
+      <div class="ring-center"><span class="ring-pct" id="progressPct">0</span><span class="ring-unit">%</span></div>
+    </div>
+    <h2 class="progress-title" id="progressTitle">正在生成实况照片</h2>
+    <p class="progress-label" id="progressLabel">准备中…</p>
+    <button class="cancel-btn" id="cancelBtn" type="button">取消</button>
+  </div>
+</div>
+
+<!-- ============ LOADING LAYER ============ -->
+<div class="layer" id="loadingLayer" hidden>
+  <div class="loading-card">
+    <div class="spinner" aria-hidden="true"></div>
+    <div class="loading-text" id="loadingText">正在读取视频…</div>
+  </div>
+</div>
+
+<!-- ============ HELP SHEET ============ -->
+<div class="layer" id="helpLayer" role="dialog" aria-modal="true" aria-labelledby="helpTitle" hidden>
+  <div class="sheet">
+    <div class="sheet-grab"></div>
+    <div class="sheet-head">
+      <h2 id="helpTitle">使用帮助</h2>
+      <button class="sheet-close" id="helpCloseBtn" type="button" aria-label="关闭">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </button>
+    </div>
+
+    <h3>添加到主屏幕</h3>
+    <p>在 iOS Safari 底部点「分享」图标 → 划到下方选「添加到主屏幕」→ 点「添加」。以后从主屏幕图标打开，会以独立全屏窗口显示，像 App 一样。</p>
+
+    <h3>怎么保存到 iPhone 相册？</h3>
+    <ol>
+      <li>在导出页点「保存到相册」，系统分享面板会弹出。</li>
+      <li>在面板里选「<b>存储 2 项</b>」或「Save 2 Items」。<b>不要</b>只存一项。</li>
+      <li>回到「照片」App，等几秒让 iCloud 同步视频部分，然后长按新照片，应该会动；左上角有 LIVE 标志。</li>
+    </ol>
+    <div class="tip">网页不能直接写入照片图库。这个分享面板是 iOS 提供的唯一入口——iOS 只会在<b>一次</b>收到 JPG + MOV 两个文件时把它们配成实况照片。</div>
+
+    <h3>为什么会变成两张（一张照片 + 一段视频）？</h3>
+    <p>大多是因为两个文件被分开保存，或分享时只选了其中一个。请删掉重来，点「保存到相册」后选「存储 2 项」。也可以试 Safari 浏览器；部分 App 内置浏览器不支持分享文件。</p>
+
+    <h3>支持哪些视频？</h3>
+    <ul>
+      <li>MP4 / MOV 容器，H.264（avc1）或 HEVC（hvc1）视频编码。iPhone 相册视频多数是 HEVC，可直接用。</li>
+      <li>建议 1–3 秒，最长 10 秒。没有裁剪功能，请先在「照片」里修短。</li>
+      <li>视频流逐字节复制，<b>不重编码</b>；因此画质和码率与源文件一致。</li>
+    </ul>
+
+    <h3>备选下载是什么？</h3>
+    <p><b>.pvt.zip</b> 是标准实况照片包：<span class="kbd">xxx.pvt/</span> 里有两个文件和一个 <span class="kbd">metadata.plist</span>，可解压后用支持「实况照片导入」的 App 打开；它不是一键导入相册的保证。 <b>.livp</b> 是另一种把 JPG + MOV 打在一个 zip 里的封装。两者都可作为传输备份。</p>
+
+    <h3>没有上传到服务器吧？</h3>
+    <p>没有。整个页面是单个 HTML 文件，所有计算都在你的浏览器里：<span class="kbd">File</span> → 读取字节 → 写元数据 → 生成 Blob → 系统分享。页面对外不发起任何网络请求。</p>
+
+    <h3>它是怎么工作的？</h3>
+    <p>实况照片由“一张静止照片 + 一段短视频”组成，两者靠同一个 UUID 配对。本工具会在 JPEG 的 EXIF / Apple MakerNote 里写入 tag <span class="kbd">0x0011</span>（AssetIdentifier），在 MOV 的 <span class="kbd">moov/meta</span> 里写入 <span class="kbd">com.apple.quicktime.content.identifier</span>，并补上 <span class="kbd">still-image-time</span> 时间元数据轨。这样 iOS 照片就会正确识别。</p>
+  </div>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+/*!
+ * Live Photo Maker for the web — turns a video into an iPhone Live Photo (JPEG + MOV)
+ * right in the browser. MIT License. Adapted from efella/LivePhoto (web/livephoto.js).
+ * The video stream is copied bit-for-bit (H.264 or HEVC in an MP4/MOV container).
+ */
+(function (root, factory) {
+  root.LivePhotoMaker = factory();
+})(typeof self !== "undefined" ? self : this, function () {
+  "use strict";
+
+  var MAKERNOTE_SIZE = 1568;
+  var COPYABLE = { avc1: "H.264", hvc1: "HEVC" };
+
+  function ascii(s) {
+    var b = new Uint8Array(s.length);
+    for (var i = 0; i < s.length; i++) b[i] = s.charCodeAt(i) & 0xff;
+    return b;
+  }
+  function utf8(s) { return new TextEncoder().encode(s); }
+  function u16(n) { var b = new Uint8Array(2); new DataView(b.buffer).setUint16(0, n); return b; }
+  function u32(n) { var b = new Uint8Array(4); new DataView(b.buffer).setUint32(0, n >>> 0); return b; }
+  function i32(n) { var b = new Uint8Array(4); new DataView(b.buffer).setInt32(0, n); return b; }
+  function zeros(n) { return new Uint8Array(n); }
+  function concat(parts) {
+    var len = 0, i, off = 0;
+    for (i = 0; i < parts.length; i++) len += parts[i].length;
+    var out = new Uint8Array(len);
+    for (i = 0; i < parts.length; i++) { out.set(parts[i], off); off += parts[i].length; }
+    return out;
+  }
+  function type4(t) { return typeof t === "string" ? ascii(t) : t; }
+  function indexOf(hay, s) {
+    var needle = ascii(s), first = needle[0];
+    outer: for (var i = hay.indexOf(first); i >= 0 && i <= hay.length - needle.length; i = hay.indexOf(first, i + 1)) {
+      for (var j = 1; j < needle.length; j++) if (hay[i + j] !== needle[j]) continue outer;
+      return i;
+    }
+    return -1;
+  }
+
+  function box(type) {
+    var body = concat(Array.prototype.slice.call(arguments, 1));
+    return concat([u32(8 + body.length), type4(type), body]);
+  }
+  function fullBox(type, version, flags) {
+    var rest = Array.prototype.slice.call(arguments, 3);
+    return box.apply(null, [type, u32((version << 24) | flags)].concat(rest));
+  }
+
+  function readBoxes(data, start, end) {
+    var dv = new DataView(data.buffer, data.byteOffset, data.byteLength);
+    var out = [], pos = start;
+    while (pos + 8 <= end) {
+      var size = dv.getUint32(pos), hdr = 8;
+      var type = String.fromCharCode(data[pos + 4], data[pos + 5], data[pos + 6], data[pos + 7]);
+      if (size === 1) { size = dv.getUint32(pos + 8) * 4294967296 + dv.getUint32(pos + 12); hdr = 16; }
+      else if (size === 0) size = end - pos;
+      if (size < hdr || pos + size > end) throw new Error("Corrupt video file (box '" + type + "' at " + pos + ")");
+      out.push({ type: type, start: pos, payload: pos + hdr, end: pos + size });
+      pos += size;
+    }
+    return out;
+  }
+  function child(data, parent, type) {
+    var list = readBoxes(data, parent.payload, parent.end);
+    for (var i = 0; i < list.length; i++) if (list[i].type === type) return list[i];
+    return null;
+  }
+  function path(data, parent, types) {
+    for (var i = 0; i < types.length && parent; i++) parent = child(data, parent, types[i]);
+    return parent;
+  }
+
+  function stillImageTimeTrack(trackId, videoTrackId, movieTs, stillTime, chunkOffset) {
+    var mediaTs = 600, sampleDur = 1;
+    var stillMts = Math.round(stillTime * movieTs);
+    var sampleMts = Math.max(1, Math.round(sampleDur / mediaTs * movieTs));
+    var matrix = concat([u32(0x10000), u32(0), u32(0), u32(0), u32(0x10000), u32(0), u32(0), u32(0), u32(0x40000000)]);
+
+    var tkhd = fullBox("tkhd", 0, 0xf, u32(0), u32(0), u32(trackId), u32(0), u32(stillMts + sampleMts),
+      zeros(8), zeros(8), matrix, u32(0), u32(0));
+    var tref = box("tref", box("cdsc", u32(videoTrackId)));
+    var edits = [];
+    if (stillMts > 0) edits.push(concat([u32(stillMts), i32(-1), u32(0x10000)]));
+    edits.push(concat([u32(sampleMts), i32(0), u32(0x10000)]));
+    var edts = box("edts", fullBox("elst", 0, 0, u32(edits.length), concat(edits)));
+
+    var mdhd = fullBox("mdhd", 0, 0, u32(0), u32(0), u32(mediaTs), u32(sampleDur), u16(0x55c4), u16(0));
+    var hdlr = fullBox("hdlr", 0, 0, ascii("mhlrmeta"), zeros(12), zeros(1));
+    var gmhd = box("gmhd", fullBox("gmin", 0, 0, u16(0x40), u16(0x8000), u16(0x8000), u16(0x8000), u16(0), u16(0)));
+    var dinf = box("dinf", fullBox("dref", 0, 0, u32(1), fullBox("alis", 0, 1)));
+
+    var keyEntry = box(u32(1),
+      box("keyd", ascii("mdta"), ascii("com.apple.quicktime.still-image-time")),
+      box("dtyp", u32(0), u32(65)));
+    var mebx = box("mebx", zeros(6), u16(1), box("keys", keyEntry));
+    var stbl = box("stbl",
+      fullBox("stsd", 0, 0, u32(1), mebx),
+      fullBox("stts", 0, 0, u32(1), u32(1), u32(sampleDur)),
+      fullBox("stsc", 0, 0, u32(1), u32(1), u32(1), u32(1)),
+      fullBox("stsz", 0, 0, u32(0), u32(1), u32(9)),
+      fullBox("stco", 0, 0, u32(1), u32(chunkOffset)));
+    var mdia = box("mdia", mdhd, hdlr, box("minf", gmhd, dinf, stbl));
+    return box("trak", tkhd, edts, tref, mdia);
+  }
+
+  function mdtaMeta(items) {
+    var keys = [], vals = [];
+    items.forEach(function (kv, i) {
+      var name = ascii(kv[0]);
+      keys.push(concat([u32(8 + name.length), ascii("mdta"), name]));
+      vals.push(box(u32(i + 1), box("data", u32(1), u32(0), utf8(kv[1]))));
+    });
+    return box("meta",
+      fullBox("hdlr", 0, 0, u32(0), ascii("mdta"), zeros(12), zeros(1)),
+      fullBox("keys", 0, 0, u32(items.length), concat(keys)),
+      box("ilst", concat(vals)));
+  }
+
+  function isoDate(d) {
+    function p(n) { return (n < 10 ? "0" : "") + n; }
+    var off = -d.getTimezoneOffset(), sign = off >= 0 ? "+" : "-";
+    off = Math.abs(off);
+    return d.getFullYear() + "-" + p(d.getMonth() + 1) + "-" + p(d.getDate()) + "T" + p(d.getHours()) + ":" +
+      p(d.getMinutes()) + ":" + p(d.getSeconds()) + sign + p(Math.floor(off / 60)) + p(off % 60);
+  }
+
+  function readVideoInfo(bytes) {
+    var data = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
+    var top = readBoxes(data, 0, data.length);
+    var moov = top.filter(function (b) { return b.type === "moov"; })[0];
+    if (!moov) throw new Error("Not an MP4/MOV video (no 'moov' box)");
+    var dv = new DataView(data.buffer, data.byteOffset, data.byteLength);
+    var mvhd = child(data, moov, "mvhd");
+    var v = data[mvhd.payload];
+    var ts = dv.getUint32(mvhd.payload + (v === 1 ? 20 : 12));
+    var dur = v === 1 ? dv.getUint32(mvhd.payload + 24) * 4294967296 + dv.getUint32(mvhd.payload + 28)
+      : dv.getUint32(mvhd.payload + 16);
+    var info = { duration: ts ? dur / ts : 0, timescale: ts, codec: null, copyable: false, videoTrackId: null };
+    readBoxes(data, moov.payload, moov.end).forEach(function (t) {
+      if (t.type !== "trak" || info.videoTrackId !== null) return;
+      var hdlr = path(data, t, ["mdia", "hdlr"]);
+      if (!hdlr || String.fromCharCode.apply(null, data.subarray(hdlr.payload + 8, hdlr.payload + 12)) !== "vide") return;
+      var tkhd = child(data, t, "tkhd");
+      info.videoTrackId = dv.getUint32(tkhd.payload + (data[tkhd.payload] === 1 ? 20 : 12));
+      var stsd = path(data, t, ["mdia", "minf", "stbl", "stsd"]);
+      info.codec = String.fromCharCode.apply(null, data.subarray(stsd.payload + 12, stsd.payload + 16));
+      info.copyable = !!COPYABLE[info.codec];
+    });
+    if (info.videoTrackId === null) throw new Error("This file has no video track");
+    return info;
+  }
+
+  function buildLiveMov(bytes, opts) {
+    opts = opts || {};
+    var data = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
+    var info = readVideoInfo(data);
+    if (!info.copyable) {
+      throw new Error("The video is " + (info.codec || "an unknown codec") + "; iPhones need H.264 (avc1) or HEVC (hvc1).");
+    }
+    var dv = new DataView(data.buffer, data.byteOffset, data.byteLength);
+    var top = readBoxes(data, 0, data.length);
+    var moov = top.filter(function (b) { return b.type === "moov"; })[0];
+    var stillTime = opts.stillTime == null ? info.duration / 2 : opts.stillTime;
+    stillTime = Math.max(0, Math.min(stillTime, Math.max(0, info.duration - 0.05)));
+
+    var head = [box("ftyp", ascii("qt  "), u32(0x20050300), ascii("qt  ")), box("wide")];
+    var pos = head[0].length + head[1].length;
+    var kept = [];
+    top.forEach(function (b) {
+      if (b.type === "ftyp" || b.type === "moov") return;
+      kept.push({ start: b.start, end: b.end, delta: pos - b.start });
+      pos += b.end - b.start;
+    });
+    var STILL_SAMPLE = concat([u32(9), u32(1), new Uint8Array([0xff])]);
+    var extraMdat = box("mdat", STILL_SAMPLE);
+    var sampleOffset = pos + 8;
+
+    function moved(offset) {
+      for (var i = 0; i < kept.length; i++) if (offset >= kept[i].start && offset < kept[i].end) return offset + kept[i].delta;
+      throw new Error("Video sample data is outside the media boxes");
+    }
+
+    var mvhd = child(data, moov, "mvhd");
+    var v = data[mvhd.payload];
+    var nextIdOff = mvhd.payload + (v === 1 ? 108 : 96);
+    var maxId = 0, parts = [];
+    readBoxes(data, moov.payload, moov.end).forEach(function (c) {
+      if (c.type === "trak") {
+        var t = data.slice(c.start, c.end), tdv = new DataView(t.buffer);
+        var tkhd = child(data, c, "tkhd");
+        maxId = Math.max(maxId, dv.getUint32(tkhd.payload + (data[tkhd.payload] === 1 ? 20 : 12)));
+        if (indexOf(t, "com.apple.quicktime.still-image-time") >= 0) return;
+        t[tkhd.start - c.start + 11] |= 0xf;
+        var stbl = path(data, c, ["mdia", "minf", "stbl"]);
+        var co = stbl && (child(data, stbl, "stco") || child(data, stbl, "co64"));
+        if (co) {
+          var n = dv.getUint32(co.payload + 4), base = co.payload + 8 - c.start, i;
+          for (i = 0; i < n; i++) {
+            if (co.type === "stco") {
+              var o = moved(tdv.getUint32(base + 4 * i));
+              if (o >= 4294967296) throw new Error("Video too large");
+              tdv.setUint32(base + 4 * i, o);
+            } else {
+              var hi = tdv.getUint32(base + 8 * i), lo = tdv.getUint32(base + 8 * i + 4);
+              var o64 = moved(hi * 4294967296 + lo);
+              tdv.setUint32(base + 8 * i, Math.floor(o64 / 4294967296));
+              tdv.setUint32(base + 8 * i + 4, o64 % 4294967296);
+            }
+          }
+        }
+        parts.push(t);
+      } else if (c.type !== "udta" && c.type !== "meta" && c.type !== "mvhd") {
+        parts.push(data.subarray(c.start, c.end));
+      }
+    });
+    var trackId = Math.max(dv.getUint32(nextIdOff), maxId + 1);
+    var newMvhd = data.slice(mvhd.start, mvhd.end);
+    new DataView(newMvhd.buffer).setUint32(nextIdOff - mvhd.start, trackId + 1);
+
+    var contentId = opts.contentId || uuid();
+    var meta = mdtaMeta([
+      ["com.apple.quicktime.content.identifier", contentId],
+      ["com.apple.quicktime.creationdate", isoDate(opts.creationDate || new Date())]
+    ]);
+    var trak = stillImageTimeTrack(trackId, info.videoTrackId, info.timescale, stillTime, sampleOffset);
+    var newMoov = box.apply(null, ["moov", newMvhd].concat(parts, [meta, trak]));
+
+    var out = head.slice();
+    kept.forEach(function (k) { out.push(data.subarray(k.start, k.end)); });
+    out.push(extraMdat, newMoov);
+    return { parts: out, stillTime: stillTime, duration: info.duration, contentId: contentId };
+  }
+
+  function ifd(entries, ifdOffset) {
+    entries = entries.slice().sort(function (a, b) { return a[0] - b[0]; });
+    var dataStart = ifdOffset + 2 + 12 * entries.length + 4;
+    var head = [u16(entries.length)], data = [], dataLen = 0;
+    entries.forEach(function (e) {
+      var tag = e[0], typ = e[1], count = e[2], raw = e[3];
+      if (raw.length <= 4) {
+        var v = zeros(4); v.set(raw);
+        head.push(u16(tag), u16(typ), u32(count), v);
+      } else {
+        if ((dataStart + dataLen) % 2) { data.push(zeros(1)); dataLen += 1; }
+        head.push(u16(tag), u16(typ), u32(count), u32(dataStart + dataLen));
+        data.push(raw); dataLen += raw.length;
+      }
+    });
+    head.push(u32(0));
+    return concat(head.concat(data));
+  }
+  function asciiz(s) { return concat([ascii(s), zeros(1)]); }
+
+  function appleMakerNote(contentId) {
+    var header = concat([ascii("Apple iOS\0"), new Uint8Array([0, 1]), ascii("MM")]);
+    var cid = asciiz(contentId);
+    var note = concat([header, ifd([
+      [0x0001, 9, 1, i32(11)],
+      [0x0011, 2, cid.length, cid]
+    ], header.length)]);
+    var out = zeros(Math.max(MAKERNOTE_SIZE, note.length));
+    out.set(note);
+    return out;
+  }
+
+  function exifPayload(contentId, when) {
+    function p(n) { return (n < 10 ? "0" : "") + n; }
+    var dt = asciiz(when.getFullYear() + ":" + p(when.getMonth() + 1) + ":" + p(when.getDate()) + " " +
+      p(when.getHours()) + ":" + p(when.getMinutes()) + ":" + p(when.getSeconds()));
+    var make = asciiz("Apple"), soft = asciiz("Live Photo Maker");
+    var note = appleMakerNote(contentId);
+    function ifd0(exifOffset) {
+      return ifd([[0x010f, 2, make.length, make], [0x0131, 2, soft.length, soft], [0x8769, 4, 1, u32(exifOffset)]], 8);
+    }
+    var exifOffset = 8 + ifd0(0).length;
+    exifOffset += exifOffset % 2;
+    var i0 = ifd0(exifOffset), padded = zeros(exifOffset - 8);
+    padded.set(i0);
+    var exif = ifd([[0x9003, 2, dt.length, dt], [0x9004, 2, dt.length, dt], [0x927c, 7, note.length, note]], exifOffset);
+    return concat([ascii("Exif\0\0"), ascii("MM"), u16(0x2a), u32(8), padded, exif]);
+  }
+
+  function addLivePhotoExif(jpegBytes, contentId, when) {
+    var jpeg = jpegBytes instanceof Uint8Array ? jpegBytes : new Uint8Array(jpegBytes);
+    if (jpeg[0] !== 0xff || jpeg[1] !== 0xd8) throw new Error("The key photo is not a JPEG");
+    var pos = 2;
+    while (jpeg[pos] === 0xff && (jpeg[pos + 1] === 0xe0 || jpeg[pos + 1] === 0xe1)) {
+      pos += 2 + ((jpeg[pos + 2] << 8) | jpeg[pos + 3]);
+    }
+    var payload = exifPayload(contentId, when || new Date());
+    if (payload.length + 2 > 0xffff) throw new Error("EXIF block too large");
+    return concat([new Uint8Array([0xff, 0xd8, 0xff, 0xe1]), u16(payload.length + 2), payload, jpeg.subarray(pos)]);
+  }
+
+  function uuid() {
+    if (typeof crypto !== "undefined" && crypto.randomUUID) return crypto.randomUUID().toUpperCase();
+    var b = new Uint8Array(16);
+    crypto.getRandomValues(b);
+    b[6] = (b[6] & 0x0f) | 0x40; b[8] = (b[8] & 0x3f) | 0x80;
+    var h = Array.prototype.map.call(b, function (x) { return (x + 0x100).toString(16).slice(1); }).join("");
+    return (h.slice(0, 8) + "-" + h.slice(8, 12) + "-" + h.slice(12, 16) + "-" + h.slice(16, 20) + "-" + h.slice(20)).toUpperCase();
+  }
+
+  return {
+    buildLiveMov: buildLiveMov,
+    addLivePhotoExif: addLivePhotoExif,
+    readVideoInfo: readVideoInfo,
+    version: "1.0.0"
+  };
+});
+</script>
+<script>
+/* 实况工坊 · UI controller — no framework, no network. */
+(function () {
+  "use strict";
+
+  var $ = function (id) { return document.getElementById(id); };
+  var LPM = window.LivePhotoMaker;
+
+  var el = {
+    screens: { pick: $("screenPick"), edit: $("screenEdit"), result: $("screenResult") },
+    steps: Array.prototype.slice.call(document.querySelectorAll(".step")),
+    fileInput: $("fileInput"),
+    video: $("video"),
+    playBtn: $("playBtn"),
+    playIconPlay: $("playIconPlay"),
+    playIconPause: $("playIconPause"),
+    previewClock: $("previewClock"),
+    editFileLine: $("editFileLine"),
+    codecChip: $("codecChip"),
+    stillRange: $("stillRange"),
+    stillTimeText: $("stillTimeText"),
+    rangeMax: $("rangeMax"),
+    film: $("film"),
+    filmStrip: $("filmStrip"),
+    filmMarker: $("filmMarker"),
+    centerBtn: $("centerBtn"),
+    settingDuration: $("settingDuration"),
+    settingSize: $("settingSize"),
+    durationWarning: $("durationWarning"),
+    editError: $("editError"),
+    makeBtn: $("makeBtn"),
+    progressLayer: $("progressLayer"),
+    progressRing: $("progressRing"),
+    progressPct: $("progressPct"),
+    progressLabel: $("progressLabel"),
+    cancelBtn: $("cancelBtn"),
+    loadingLayer: $("loadingLayer"),
+    loadingText: $("loadingText"),
+    toast: $("toast"),
+    helpLayer: $("helpLayer"),
+    helpBtn: $("helpBtn"),
+    helpCloseBtn: $("helpCloseBtn"),
+    resultPhoto: $("resultPhoto"),
+    resultVideo: $("resultVideo"),
+    liveCard: $("liveCard"),
+    pressPill: $("pressPill"),
+    resultSub: $("resultSub"),
+    resultDuration: $("resultDuration"),
+    resultRes: $("resultRes"),
+    resultSize: $("resultSize"),
+    resultName: $("resultName"),
+    shareInstruction: $("shareInstruction"),
+    saveBtn: $("saveBtn"),
+    shareBtn: $("shareBtn"),
+    downloadPvtBtn: $("downloadPvtBtn"),
+    downloadLivpBtn: $("downloadLivpBtn"),
+    editAgainBtn: $("editAgainBtn"),
+    startOverBtn: $("startOverBtn"),
+    historyBlock: $("historyBlock"),
+    historyList: $("historyList"),
+    clearHistoryBtn: $("clearHistoryBtn"),
+    brandHome: $("brandHome"),
+    resultHelpBtn: $("resultHelpBtn"),
+    changeFileBtn: $("changeFileBtn")
+  };
+
+  var state = {
+    file: null, bytes: null, info: null, videoUrl: null,
+    width: 0, height: 0, duration: 0, stillTime: 0,
+    result: null, resultUrls: [], resultIsNew: false
+  };
+  var jobId = 0;
+  var seekLock = Promise.resolve();
+  var filmSeq = 0;
+  var toastTimer = 0;
+  var scrubbing = false;
+  var RING_C = 2 * Math.PI * 52;
+  var HISTORY_MAX = 10;
+
+  /* ------------------------------------------------------------ little utils */
+
+  function fmtTime(s) {
+    if (!isFinite(s) || s < 0) s = 0;
+    var m = Math.floor(s / 60);
+    var sec = s - m * 60;
+    return (m < 10 ? "0" : "") + m + ":" + (sec < 10 ? "0" : "") + sec.toFixed(1);
+  }
+
+  function fmtSize(bytes) {
+    if (bytes < 1024) return Math.round(bytes) + " B";
+    if (bytes < 1048576) return (bytes / 1024).toFixed(0) + " KB";
+    if (bytes < 1073741824) return (bytes / 1048576).toFixed(1) + " MB";
+    return (bytes / 1073741824).toFixed(2) + " GB";
+  }
+
+  function sleep(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+  function nextFrame() { return new Promise(function (r) { requestAnimationFrame(r); }); }
+
+  function toast(text, ms) {
+    clearTimeout(toastTimer);
+    el.toast.textContent = text;
+    el.toast.classList.add("is-on");
+    toastTimer = setTimeout(function () { el.toast.classList.remove("is-on"); }, ms || 2200);
+  }
+
+  function setStep(n) {
+    el.steps.forEach(function (step) {
+      var i = Number(step.getAttribute("data-step"));
+      step.classList.toggle("is-active", i === n);
+      step.classList.toggle("is-done", i < n);
+    });
+  }
+
+  function showScreen(name) {
+    Object.keys(el.screens).forEach(function (key) {
+      el.screens[key].hidden = key !== name;
+    });
+    setStep(name === "pick" ? 1 : name === "edit" ? 2 : 3);
+    window.scrollTo(0, 0);
+  }
+
+  function lockScroll(locked) {
+    document.documentElement.style.overflow = locked ? "hidden" : "";
+    document.body.style.overflow = locked ? "hidden" : "";
+  }
+
+  function showLoading(text) {
+    el.loadingText.textContent = text || "正在读取视频…";
+    el.loadingLayer.hidden = false;
+    lockScroll(true);
+  }
+  function hideLoading() {
+    el.loadingLayer.hidden = true;
+    lockScroll(false);
+  }
+
+  function newUuid() {
+    try {
+      if (crypto.randomUUID) return crypto.randomUUID().toUpperCase();
+    } catch (e) {}
+    var b = new Uint8Array(16);
+    crypto.getRandomValues(b);
+    b[6] = (b[6] & 0x0f) | 0x40;
+    b[8] = (b[8] & 0x3f) | 0x80;
+    var h = Array.prototype.map.call(b, function (x) { return (x + 0x100).toString(16).slice(1); }).join("");
+    return (h.slice(0, 8) + "-" + h.slice(8, 12) + "-" + h.slice(12, 16) + "-" + h.slice(16, 20) + "-" + h.slice(20)).toUpperCase();
+  }
+
+  function baseNameFor(fileName) {
+    var stem = String(fileName || "live").replace(/\.[^.]+$/, "").replace(/[\\/:*?"<>|]/g, "_").trim().slice(0, 64);
+    if (!stem) stem = "live";
+    return stem + "_LIVE";
+  }
+
+  function containsBytes(hay, needle) {
+    if (!needle.length || hay.length < needle.length) return false;
+    var first = needle[0];
+    outer: for (var i = hay.indexOf(first); i >= 0 && i <= hay.length - needle.length; i = hay.indexOf(first, i + 1)) {
+      for (var j = 1; j < needle.length; j++) if (hay[i + j] !== needle[j]) continue outer;
+      return true;
+    }
+    return false;
+  }
+
+  function containsText(bytes, s) {
+    return containsBytes(bytes, new TextEncoder().encode(s));
+  }
+
+  /* ------------------------------------------------------------ scroll + seek */
+
+  function seekElement(video, t) {
+    return new Promise(function (resolve) {
+      if (!video) return resolve();
+      var v = video;
+      t = Math.max(0, Math.min(t, isFinite(v.duration) ? Math.max(0, v.duration - 0.01) : t));
+      if (!v.seeking && Math.abs(v.currentTime - t) < 0.005) { resolve(); return; }
+      var done = false;
+      function finish() {
+        if (done) return;
+        done = true;
+        v.removeEventListener("seeked", finish);
+        resolve();
+      }
+      v.addEventListener("seeked", finish);
+      try { v.currentTime = t; } catch (e) { finish(); }
+      setTimeout(finish, 1800);
+    });
+  }
+
+  function waitMetadata(video, timeout) {
+    return new Promise(function (resolve, reject) {
+      if (video.readyState >= 1) return resolve();
+      var timer = setTimeout(function () { cleanup(); reject(new Error("读取视频超时")); }, timeout || 8000);
+      function cleanup() {
+        clearTimeout(timer);
+        video.removeEventListener("loadedmetadata", ok);
+        video.removeEventListener("error", fail);
+      }
+      function ok() { cleanup(); resolve(); }
+      function fail() { cleanup(); reject(new Error("浏览器无法读取这个视频")); }
+      video.addEventListener("loadedmetadata", ok);
+      video.addEventListener("error", fail);
+    });
+  }
+
+  /* ------------------------------------------------------------ pick / edit */
+
+  function prepareEditor() {
+    el.codecChip.textContent = state.info && state.info.codec === "hvc1" ? "HEVC" : "H.264";
+    el.editFileLine.textContent = state.file.name + " · " + state.width + " × " + state.height + " · " + fmtSize(state.file.size);
+    el.stillRange.min = "0";
+    el.stillRange.max = String(state.duration);
+    el.stillRange.step = "0.05";
+    el.stillRange.value = String(state.duration / 2);
+    el.rangeMax.textContent = fmtTime(state.duration);
+    el.settingDuration.textContent = fmtTime(state.duration);
+    el.settingSize.textContent = fmtSize(state.file.size);
+    el.editError.hidden = true;
+
+    var over = state.duration > 10.01;
+    if (over) {
+      el.durationWarning.hidden = false;
+      el.durationWarning.textContent = "这段视频 " + fmtTime(state.duration) + "，超过 10 秒上限。请先在「照片」里裁剪到 10 秒以内，再回来选择。";
+      el.makeBtn.disabled = true;
+    } else if (state.duration > 3.05) {
+      el.durationWarning.hidden = false;
+      el.durationWarning.textContent = "建议控制在 3 秒以内：实况照片的动效更自然，文件也更小。当前 " + fmtTime(state.duration) + "，仍可生成。";
+      el.makeBtn.disabled = false;
+    } else {
+      el.durationWarning.hidden = true;
+      el.makeBtn.disabled = false;
+    }
+
+    setStillTime(state.duration / 2, { seek: true });
+    el.video.currentTime = state.duration / 2;
+    el.previewClock.textContent = fmtTime(state.duration / 2);
+    setPlayState(false);
+  }
+
+  function setStillTime(t, opts) {
+    opts = opts || {};
+    if (!state.duration) return;
+    t = Math.max(0, Math.min(state.duration, t));
+    t = Math.round(t * 20) / 20; // snap to the 0.05 s slider step
+    state.stillTime = t;
+    el.stillRange.value = String(t);
+    el.stillTimeText.textContent = fmtTime(t);
+    var pct = state.duration ? (t / state.duration) * 100 : 0;
+    el.stillRange.style.setProperty("--fill", pct.toFixed(2) + "%");
+    el.filmMarker.style.left = pct.toFixed(3) + "%";
+    if (opts.seek !== false) {
+      try { el.video.currentTime = t; el.previewClock.textContent = fmtTime(t); } catch (e) {}
+    }
+  }
+
+  function setPlayState(playing) {
+    el.playIconPlay.hidden = !!playing;
+    el.playIconPause.hidden = !playing;
+    el.playBtn.setAttribute("aria-label", playing ? "暂停预览" : "播放预览");
+  }
+
+  async function buildFilmstrip() {
+    var seq = ++filmSeq;
+    el.filmStrip.innerHTML = "";
+    if (!state.videoUrl || !state.duration) return;
+
+    var tv = document.createElement("video");
+    tv.muted = true;
+    tv.playsInline = true;
+    tv.preload = "auto";
+    tv.src = state.videoUrl;
+    tv.load();
+
+    try {
+      await waitMetadata(tv, 5000);
+      var count = 7;
+      for (var i = 0; i < count; i++) {
+        if (seq !== filmSeq) return;
+        var t = state.duration * (i + 0.5) / count;
+        await seekElement(tv, t);
+        var c = document.createElement("canvas");
+        var h = tv.videoHeight || state.height || 1;
+        var w = tv.videoWidth || state.width || 1;
+        c.width = 110;
+        c.height = Math.max(1, Math.round(110 * h / w));
+        c.getContext("2d").drawImage(tv, 0, 0, c.width, c.height);
+        var cell = document.createElement("div");
+        cell.className = "film-cell";
+        cell.style.backgroundImage = "url(" + c.toDataURL("image/jpeg", 0.5) + ")";
+        if (seq !== filmSeq) return;
+        el.filmStrip.appendChild(cell);
+      }
+    } catch (e) {
+      // The filmstrip is decorative — the slider still works without it.
+    } finally {
+      try { tv.removeAttribute("src"); tv.load(); } catch (e) {}
+      if (seq === filmSeq && state.duration) setStillTime(state.stillTime, { seek: false });
+    }
+  }
+
+  async function loadFile(file) {
+    if (!file) return;
+    var lower = String(file.name || "").toLowerCase();
+    if (!/(\.mp4|\.mov|\.m4v)$/.test(lower) && !/^video\//.test(file.type || "")) {
+      toast("请选择 MP4 或 MOV 视频");
+      return;
+    }
+
+    showLoading("正在读取视频信息…");
+    var url = null;
+    try {
+      var buf = await file.arrayBuffer();
+      var bytes = new Uint8Array(buf);
+      var info;
+      try { info = LPM.readVideoInfo(bytes); }
+      catch (e) { throw new Error("读不了这个视频：它不是有效的 MP4 / MOV 文件"); }
+      if (!info.copyable) {
+        throw new Error("暂不支持 " + (info.codec || "这个") + " 编码。请选择 iPhone 相册里的 H.264 / HEVC 视频");
+      }
+      if (!(info.duration > 0.2)) throw new Error("视频太短，至少需要 0.2 秒");
+
+      url = URL.createObjectURL(file);
+      el.video.src = url;
+      el.video.load();
+      await waitMetadata(el.video, 8000);
+
+      // New file: clean any previous state
+      if (state.videoUrl && state.videoUrl !== url) URL.revokeObjectURL(state.videoUrl);
+      state.file = file;
+      state.bytes = bytes;
+      state.info = info;
+      state.videoUrl = url;
+      state.width = el.video.videoWidth || 0;
+      state.height = el.video.videoHeight || 0;
+      state.duration = Number.isFinite(el.video.duration) && el.video.duration > 0 ? el.video.duration : info.duration;
+      state.stillTime = Math.round(state.duration * 0.5 * 20) / 20;
+
+      prepareEditor();
+      hideLoading();
+      showScreen("edit");
+      setTimeout(buildFilmstrip, 120);
+    } catch (err) {
+      hideLoading();
+      if (url) URL.revokeObjectURL(url);
+      toast(err && err.message ? err.message : "读取视频失败");
+    }
+  }
+
+  function resetToPick() {
+    jobId++;
+    state.resultUrls.forEach(function (u) { try { URL.revokeObjectURL(u); } catch (e) {} });
+    state.resultUrls = [];
+    el.resultPhoto.removeAttribute("src");
+    el.resultVideo.pause();
+    el.resultVideo.removeAttribute("src");
+    el.video.pause();
+    try { el.video.removeAttribute("src"); el.video.load(); } catch (e) {}
+    if (state.videoUrl) { try { URL.revokeObjectURL(state.videoUrl); } catch (e) {} }
+    state.file = null; state.bytes = null; state.info = null; state.videoUrl = null;
+    state.width = 0; state.height = 0; state.duration = 0; state.stillTime = 0;
+    state.result = null; state.resultIsNew = false;
+    el.fileInput.value = "";
+    el.filmStrip.innerHTML = "";
+    showScreen("pick");
+  }
+
+  /* ------------------------------------------------------------ progress */
+
+  function setProgress(p, label) {
+    p = Math.max(0, Math.min(100, p));
+    el.progressPct.textContent = String(Math.round(p));
+    el.progressRing.style.strokeDashoffset = String(RING_C * (1 - p / 100));
+    if (label) el.progressLabel.textContent = label;
+  }
+
+  function openProgress() {
+    setProgress(0, "准备中…");
+    el.progressLayer.hidden = false;
+    lockScroll(true);
+  }
+
+  function closeProgress() {
+    el.progressLayer.hidden = true;
+    lockScroll(false);
+  }
+
+  async function captureFrame(t) {
+    await seekElement(el.video, t);
+    await nextFrame();
+    await nextFrame();
+    var vw = el.video.videoWidth || state.width;
+    var vh = el.video.videoHeight || state.height;
+    var scale = Math.min(1, Math.sqrt(16000000 / (vw * vh)));
+    var cw = Math.max(1, Math.round(vw * scale));
+    var ch = Math.max(1, Math.round(vh * scale));
+    var canvas = document.createElement("canvas");
+    canvas.width = cw;
+    canvas.height = ch;
+    canvas.getContext("2d").drawImage(el.video, 0, 0, cw, ch);
+
+    var blob = await new Promise(function (resolve, reject) {
+      canvas.toBlob(function (b) { b ? resolve(b) : reject(new Error("无法导出封面帧")); }, "image/jpeg", 0.96);
+    });
+
+    // Square thumbnail for the local history list.
+    var tc = document.createElement("canvas");
+    tc.width = 120; tc.height = 120;
+    var s = Math.min(cw, ch);
+    tc.getContext("2d").drawImage(canvas, (cw - s) / 2, (ch - s) / 2, s, s, 0, 0, 120, 120);
+    var thumb = tc.toDataURL("image/jpeg", 0.7);
+
+    return { blob: blob, thumb: thumb, width: cw, height: ch };
+  }
+
+  async function generate() {
+    if (!state.file || !state.bytes || state.duration > 10.01) return;
+    var my = ++jobId;
+    var cancelled = function () { return my !== jobId; };
+    openProgress();
+
+    try {
+      setProgress(5, "读取视频数据…");
+      await sleep(70); if (cancelled()) return;
+
+      var now = new Date();
+      var contentId = newUuid();
+
+      setProgress(18, "解析视频容器…");
+      await sleep(70); if (cancelled()) return;
+
+      var mov = LPM.buildLiveMov(state.bytes, { stillTime: state.stillTime, contentId: contentId, creationDate: now });
+
+      setProgress(42, "写入实况元数据…");
+      await sleep(110); if (cancelled()) return;
+
+      setProgress(58, "生成封面帧…");
+      var cap = await captureFrame(state.stillTime);
+      if (cancelled()) return;
+
+      setProgress(72, "配对 JPG 与 MOV…");
+      await sleep(60); if (cancelled()) return;
+
+      var jpegBytes = new Uint8Array(await cap.blob.arrayBuffer());
+      var photoBytes = LPM.addLivePhotoExif(jpegBytes, contentId, now);
+      var photoBlob = new Blob([photoBytes], { type: "image/jpeg" });
+      var videoBlob = new Blob(mov.parts, { type: "video/quicktime" });
+
+      // Internal sanity check: both halves carry the same pairing id.
+      if (!containsText(photoBytes, contentId)) throw new Error("封面帧的配对元数据写入失败");
+      var idFound = false, sitFound = false;
+      for (var i = 0; i < mov.parts.length; i++) {
+        if (containsText(mov.parts[i], contentId)) idFound = true;
+        if (containsText(mov.parts[i], "com.apple.quicktime.still-image-time")) sitFound = true;
+      }
+      if (!idFound || !sitFound) throw new Error("视频的配对元数据校验失败");
+
+      setProgress(88, "写入最近记录…");
+      await sleep(80); if (cancelled()) return;
+
+      var baseName = baseNameFor(state.file.name);
+      var rec = {
+        id: newUuid(),
+        createdAt: Date.now(),
+        name: state.file.name,
+        baseName: baseName,
+        width: state.width,
+        height: state.height,
+        duration: state.duration,
+        stillTime: mov.stillTime,
+        contentId: contentId,
+        photoBlob: photoBlob,
+        videoBlob: videoBlob,
+        thumb: cap.thumb,
+        fileSize: state.file.size
+      };
+      addRecordSafe(rec);
+
+      setProgress(100, "完成");
+      await sleep(180); if (cancelled()) return;
+
+      closeProgress();
+      state.result = rec;
+      state.resultIsNew = true;
+      renderResult(rec, true);
+    } catch (err) {
+      if (cancelled()) return;
+      closeProgress();
+      el.editError.hidden = false;
+      el.editError.textContent = "生成失败：" + (err && err.message ? err.message : "未知错误");
+      toast("生成失败，请重试");
+    }
+  }
+
+  /* ------------------------------------------------------------ result view */
+
+  function fitLiveCard(rec) {
+    var w = rec.width || 1, h = rec.height || 1;
+    var maxH = Math.max(240, window.innerHeight * 0.62);
+    var cw = el.screens.result.clientWidth;
+    var maxW = Math.min(cw > 0 ? cw : window.innerWidth - 40, 520);
+    var width = Math.min(maxW, maxH * (w / h));
+    el.liveCard.style.width = Math.round(width) + "px";
+    el.liveCard.style.maxHeight = "none";
+  }
+
+  function buildResultFiles(rec) {
+    return [
+      new File([rec.photoBlob], rec.baseName + ".JPG", { type: "image/jpeg" }),
+      new File([rec.videoBlob], rec.baseName + ".MOV", { type: "video/quicktime" })
+    ];
+  }
+
+  function canShareFiles(rec) {
+    try {
+      return !!(navigator.canShare && navigator.canShare({ files: buildResultFiles(rec) }));
+    } catch (e) { return false; }
+  }
+
+  function renderResult(rec, isNew) {
+    state.result = rec;
+    state.resultIsNew = !!isNew;
+
+    state.resultUrls.forEach(function (u) { try { URL.revokeObjectURL(u); } catch (e) {} });
+    state.resultUrls = [];
+    var pUrl = URL.createObjectURL(rec.photoBlob);
+    var vUrl = URL.createObjectURL(rec.videoBlob);
+    state.resultUrls.push(pUrl, vUrl);
+
+    el.resultPhoto.src = pUrl;
+    el.resultVideo.src = vUrl;
+    el.resultVideo.load();
+    el.resultVideo.onloadedmetadata = function () { try { el.resultVideo.currentTime = rec.stillTime || 0; } catch (e) {} };
+
+    el.liveCard.classList.remove("is-playing");
+    el.pressPill.textContent = "按住预览";
+    el.liveCard.style.aspectRatio = rec.width + " / " + rec.height;
+    fitLiveCard(rec);
+
+    el.resultDuration.textContent = fmtTime(rec.duration);
+    el.resultRes.textContent = rec.width + " × " + rec.height;
+    el.resultSize.textContent = fmtSize(rec.photoBlob.size + rec.videoBlob.size);
+    el.resultName.textContent = rec.baseName + ".JPG + " + rec.baseName + ".MOV";
+    el.resultSub.textContent = "配对 ID · " + String(rec.contentId).slice(0, 18) + "…";
+
+    var can = canShareFiles(rec);
+    if (can) {
+      el.shareInstruction.innerHTML = '<span class="n">1</span>点「保存到相册」<span class="n">2</span>在分享面板里选「存储 2 项」<em>iOS 会自动合并</em>';
+    } else {
+      el.shareInstruction.textContent = "当前浏览器不支持文件分享：请点「下载 .pvt.zip」，用支持实况照片导入的 App 打开。";
+    }
+
+    el.editAgainBtn.hidden = !isNew;
+    showScreen("result");
+    fitLiveCard(rec);
+  }
+
+  async function shareCurrent() {
+    var rec = state.result;
+    if (!rec) return;
+    if (canShareFiles(rec)) {
+      try {
+        await navigator.share({ files: buildResultFiles(rec) });
+        toast("完成：请到「照片」里长按查看", 3000);
+      } catch (err) {
+        if (err && err.name === "AbortError") return;
+        toast("分享失败：" + (err && err.message ? err.message : "请重试"));
+      }
+    } else {
+      toast("当前浏览器不支持文件分享，已改为下载 .pvt.zip");
+      await downloadPvt(rec);
+    }
+  }
+
+  function downloadBlob(blob, name) {
+    var a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = name;
+    a.style.display = "none";
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(function () { try { URL.revokeObjectURL(a.href); } catch (e) {} a.remove(); }, 15000);
+  }
+
+  function zipStore(entries) {
+    var table = zipCrcTable();
+    var now = new Date();
+    var time = ((now.getHours() << 11) | (now.getMinutes() << 5) | (now.getSeconds() >> 1)) & 0xffff;
+    var date = (((now.getFullYear() - 1980) << 9) | ((now.getMonth() + 1) << 5) | now.getDate()) & 0xffff;
+    var enc = new TextEncoder();
+    var chunks = [];
+    var central = [];
+    var offset = 0;
+
+    function u16le(a, n) { a.push(n & 255, (n >>> 8) & 255); }
+    function u32le(a, n) { a.push(n & 255, (n >>> 8) & 255, (n >>> 16) & 255, (n >>> 24) & 255); }
+
+    entries.forEach(function (entry) {
+      var nameBytes = enc.encode(entry.name);
+      var data = entry.data instanceof Uint8Array ? entry.data : new Uint8Array(entry.data);
+      var crc = zipCrc32(data, table);
+      var lh = [];
+      u32le(lh, 0x04034b50); u16le(lh, 20); u16le(lh, 0x0800); u16le(lh, 0);
+      u16le(lh, time); u16le(lh, date); u32le(lh, crc); u32le(lh, data.length); u32le(lh, data.length);
+      u16le(lh, nameBytes.length); u16le(lh, 0);
+      chunks.push(new Uint8Array(lh), nameBytes, data);
+      offset += lh.length + nameBytes.length + data.length;
+
+      var cd = [];
+      u32le(cd, 0x02014b50); u16le(cd, 20); u16le(cd, 20); u16le(cd, 0x0800); u16le(cd, 0);
+      u16le(cd, time); u16le(cd, date); u32le(cd, crc); u32le(cd, data.length); u32le(cd, data.length);
+      u16le(cd, nameBytes.length); u16le(cd, 0); u16le(cd, 0); u16le(cd, 0); u16le(cd, 0);
+      u32le(cd, 0); u32le(cd, offset - data.length - nameBytes.length - lh.length);
+      central.push(new Uint8Array(cd), nameBytes);
+    });
+
+    var cdStart = offset;
+    var cdLen = 0;
+    central.forEach(function (c) { cdLen += c.length; });
+    var eocd = [];
+    u32le(eocd, 0x06054b50); u16le(eocd, 0); u16le(eocd, 0);
+    u16le(eocd, entries.length); u16le(eocd, entries.length);
+    u32le(eocd, cdLen); u32le(eocd, cdStart); u16le(eocd, 0);
+
+    var out = [].concat(chunks, central, [new Uint8Array(eocd)]);
+    var total = 0;
+    out.forEach(function (c) { total += c.length; });
+    var result = new Uint8Array(total);
+    var p = 0;
+    out.forEach(function (c) { result.set(c, p); p += c.length; });
+    return result;
+  }
+
+  var _crcTable = null;
+  function zipCrcTable() {
+    if (_crcTable) return _crcTable;
+    _crcTable = new Uint32Array(256);
+    for (var n = 0; n < 256; n++) {
+      var c = n;
+      for (var k = 0; k < 8; k++) c = (c & 1) ? (0xedb88320 ^ (c >>> 1)) : (c >>> 1);
+      _crcTable[n] = c >>> 0;
+    }
+    return _crcTable;
+  }
+  function zipCrc32(bytes, table) {
+    var c = 0xffffffff;
+    for (var i = 0; i < bytes.length; i++) c = (c >>> 8) ^ table[(c ^ bytes[i]) & 255];
+    return (c ^ 0xffffffff) >>> 0;
+  }
+
+  var PLIST = '<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">\n<plist version="1.0"><dict><key>PFVideoComplementMetadataVersionKey</key><string>1</string></dict></plist>\n';
+
+  async function downloadPvt(rec) {
+    try {
+      var photo = new Uint8Array(await rec.photoBlob.arrayBuffer());
+      var video = new Uint8Array(await rec.videoBlob.arrayBuffer());
+      var entries = [
+        { name: rec.baseName + ".pvt/" + rec.baseName + ".JPG", data: photo },
+        { name: rec.baseName + ".pvt/" + rec.baseName + ".MOV", data: video },
+        { name: rec.baseName + ".pvt/metadata.plist", data: new TextEncoder().encode(PLIST) }
+      ];
+      downloadBlob(new Blob([zipStore(entries)], { type: "application/zip" }), rec.baseName + ".pvt.zip");
+      toast("已开始下载 .pvt.zip");
+    } catch (e) { toast("打包失败：" + e.message); }
+  }
+
+  async function downloadLivp(rec) {
+    try {
+      var photo = new Uint8Array(await rec.photoBlob.arrayBuffer());
+      var video = new Uint8Array(await rec.videoBlob.arrayBuffer());
+      var entries = [
+        { name: rec.baseName + ".JPG", data: photo },
+        { name: rec.baseName + ".MOV", data: video }
+      ];
+      downloadBlob(new Blob([zipStore(entries)], { type: "application/zip" }), rec.baseName + ".livp");
+      toast("已开始下载 .livp");
+    } catch (e) { toast("打包失败：" + e.message); }
+  }
+
+  /* ------------------------------------------------------------ live press preview */
+
+  function startPress() {
+    var rec = state.result;
+    if (!rec) return;
+    try { el.resultVideo.currentTime = Math.max(0, (rec.stillTime || 0) - 1.0); } catch (e) {}
+    var p = el.resultVideo.play();
+    if (p && p.catch) p.catch(function () {});
+    el.liveCard.classList.add("is-playing");
+    el.pressPill.textContent = "松手停止";
+  }
+  function stopPress() {
+    el.resultVideo.pause();
+    el.liveCard.classList.remove("is-playing");
+    el.pressPill.textContent = "按住预览";
+    var rec = state.result;
+    if (rec) { try { el.resultVideo.currentTime = rec.stillTime || 0; } catch (e) {} }
+  }
+
+  /* ------------------------------------------------------------ local history (IndexedDB) */
+
+  var DB_NAME = "live-studio-records";
+  var STORE = "records";
+  var dbPromise = null;
+
+  function dbOpen() {
+    if (dbPromise) return dbPromise;
+    dbPromise = new Promise(function (resolve, reject) {
+      if (!("indexedDB" in window)) return reject(new Error("no indexedDB"));
+      var r = indexedDB.open(DB_NAME, 1);
+      r.onupgradeneeded = function () {
+        var db = r.result;
+        if (!db.objectStoreNames.contains(STORE)) db.createObjectStore(STORE, { keyPath: "id" });
+      };
+      r.onsuccess = function () { resolve(r.result); };
+      r.onerror = function () { reject(r.error || new Error("IndexedDB error")); };
+    });
+    return dbPromise;
+  }
+
+  function dbAll() {
+    return dbOpen().then(function (db) {
+      return new Promise(function (resolve, reject) {
+        var tx = db.transaction(STORE, "readonly");
+        var req = tx.objectStore(STORE).getAll();
+        req.onsuccess = function () { resolve(req.result || []); };
+        req.onerror = function () { reject(req.error); };
+      });
+    });
+  }
+  function dbPut(value) {
+    return dbOpen().then(function (db) {
+      return new Promise(function (resolve, reject) {
+        var tx = db.transaction(STORE, "readwrite");
+        tx.objectStore(STORE).put(value);
+        tx.oncomplete = function () { resolve(); };
+        tx.onerror = function () { reject(tx.error); };
+        tx.onabort = function () { reject(tx.error); };
+      });
+    });
+  }
+  function dbDelete(id) {
+    return dbOpen().then(function (db) {
+      return new Promise(function (resolve, reject) {
+        var tx = db.transaction(STORE, "readwrite");
+        tx.objectStore(STORE).delete(id);
+        tx.oncomplete = function () { resolve(); };
+        tx.onerror = function () { reject(tx.error); };
+      });
+    });
+  }
+  function dbClear() {
+    return dbOpen().then(function (db) {
+      return new Promise(function (resolve, reject) {
+        var tx = db.transaction(STORE, "readwrite");
+        tx.objectStore(STORE).clear();
+        tx.oncomplete = function () { resolve(); };
+        tx.onerror = function () { reject(tx.error); };
+      });
+    });
+  }
+
+  function addRecordSafe(rec) {
+    return dbPut(rec).then(function () { return dbAll(); }).then(function (list) {
+      list.sort(function (a, b) { return b.createdAt - a.createdAt; });
+      return list.slice(HISTORY_MAX).reduce(function (p, item) { return p.then(function () { return dbDelete(item.id); }); }, Promise.resolve());
+    }).then(refreshHistory).catch(function () {});
+  }
+
+  function whenText(ts) {
+    try { return new Date(ts).toLocaleString("zh-CN", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" }); }
+    catch (e) { return "刚刚"; }
+  }
+
+  function refreshHistory() {
+    return dbAll().then(function (list) {
+      list.sort(function (a, b) { return b.createdAt - a.createdAt; });
+      list = list.slice(0, HISTORY_MAX);
+      if (!list.length) { el.historyBlock.hidden = true; return; }
+      el.historyBlock.hidden = false;
+      el.historyList.innerHTML = "";
+      list.forEach(function (rec) {
+        var row = document.createElement("div");
+        row.className = "hist"; row.tabIndex = 0; row.setAttribute("role", "button");
+        row.setAttribute("aria-label", "打开 " + rec.name + " 的实况照片");
+
+        var img = document.createElement("img");
+        img.className = "hist-thumb"; img.alt = ""; img.src = rec.thumb || "";
+        var body = document.createElement("div"); body.className = "hist-body";
+        var nm = document.createElement("div"); nm.className = "hist-name"; nm.textContent = rec.name;
+        var meta = document.createElement("div"); meta.className = "hist-meta";
+        meta.textContent = fmtTime(rec.duration) + " · " + fmtSize(rec.photoBlob.size + rec.videoBlob.size) + " · " + whenText(rec.createdAt);
+        body.appendChild(nm); body.appendChild(meta);
+
+        var del = document.createElement("button");
+        del.className = "hist-del"; del.type = "button"; del.setAttribute("aria-label", "删除这条记录");
+        del.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>';
+        del.addEventListener("click", function (ev) {
+          ev.stopPropagation();
+          dbDelete(rec.id).then(refreshHistory).catch(function () {});
+          toast("已删除");
+        });
+        row.addEventListener("click", function () { openRecord(rec); });
+        row.addEventListener("keydown", function (ev) {
+          if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); openRecord(rec); }
+        });
+
+        row.appendChild(img); row.appendChild(body); row.appendChild(del);
+        el.historyList.appendChild(row);
+      });
+    }).catch(function () { el.historyBlock.hidden = true; });
+  }
+
+  function openRecord(rec) {
+    state.result = rec;
+    state.resultIsNew = false;
+    renderResult(rec, false);
+  }
+
+  /* ------------------------------------------------------------ wiring */
+
+  el.fileInput.addEventListener("change", function () {
+    var f = el.fileInput.files && el.fileInput.files[0];
+    el.fileInput.value = "";
+    if (f) loadFile(f);
+  });
+
+  el.changeFileBtn.addEventListener("click", resetToPick);
+  el.brandHome.addEventListener("click", function (e) { e.preventDefault(); resetToPick(); });
+
+  el.stillRange.addEventListener("input", function () {
+    el.video.pause();
+    setStillTime(parseFloat(el.stillRange.value), { seek: false });
+    var target = state.stillTime;
+    setTimeout(function () { try { el.video.currentTime = target; } catch (e) {} }, 20);
+  });
+
+  el.centerBtn.addEventListener("click", function () {
+    el.video.pause();
+    setStillTime(state.duration / 2, { seek: true });
+  });
+
+  el.playBtn.addEventListener("click", function () {
+    if (el.video.paused) {
+      var p = el.video.play();
+      if (p && p.catch) p.catch(function () { toast("无法播放预览"); });
+    } else el.video.pause();
+  });
+  el.video.addEventListener("play", function () { setPlayState(true); });
+  el.video.addEventListener("pause", function () { setPlayState(false); });
+  el.video.addEventListener("timeupdate", function () { el.previewClock.textContent = fmtTime(el.video.currentTime); });
+
+  el.film.addEventListener("pointerdown", function (e) {
+    if (!state.duration) return;
+    scrubbing = true;
+    el.video.pause();
+    try { el.film.setPointerCapture(e.pointerId); } catch (err) {}
+    var r = el.film.getBoundingClientRect();
+    var p = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width));
+    setStillTime(p * state.duration, { seek: false });
+    e.preventDefault();
+  });
+  el.film.addEventListener("pointermove", function (e) {
+    if (!scrubbing) return;
+    var r = el.film.getBoundingClientRect();
+    var p = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width));
+    setStillTime(p * state.duration, { seek: false });
+  });
+  function endScrub(e) {
+    if (!scrubbing) return;
+    scrubbing = false;
+    try { el.film.releasePointerCapture(e.pointerId); } catch (err) {}
+    try { el.video.currentTime = state.stillTime; } catch (err) {}
+  }
+  el.film.addEventListener("pointerup", endScrub);
+  el.film.addEventListener("pointercancel", endScrub);
+
+  el.makeBtn.addEventListener("click", generate);
+  el.cancelBtn.addEventListener("click", function () {
+    jobId++;
+    closeProgress();
+    showScreen("edit");
+    toast("已取消");
+  });
+
+  el.saveBtn.addEventListener("click", shareCurrent);
+  el.shareBtn.addEventListener("click", shareCurrent);
+  el.downloadPvtBtn.addEventListener("click", function () { if (state.result) downloadPvt(state.result); });
+  el.downloadLivpBtn.addEventListener("click", function () { if (state.result) downloadLivp(state.result); });
+
+  el.editAgainBtn.addEventListener("click", function () { if (state.resultIsNew) showScreen("edit"); });
+  el.startOverBtn.addEventListener("click", resetToPick);
+
+  el.clearHistoryBtn.addEventListener("click", function () {
+    if (!window.confirm("清空最近生成记录？")) return;
+    dbClear().then(refreshHistory).catch(function () {});
+    toast("已清空");
+  });
+
+  el.helpBtn.addEventListener("click", function () { el.helpLayer.hidden = false; lockScroll(true); });
+  el.resultHelpBtn.addEventListener("click", function () { el.helpLayer.hidden = false; lockScroll(true); });
+  el.helpCloseBtn.addEventListener("click", function () { el.helpLayer.hidden = true; lockScroll(false); });
+  el.helpLayer.addEventListener("click", function (e) { if (e.target === el.helpLayer) { el.helpLayer.hidden = true; lockScroll(false); } });
+
+  el.liveCard.addEventListener("pointerdown", function (e) { e.preventDefault(); startPress(); });
+  ["pointerup", "pointercancel", "pointerleave"].forEach(function (ev) {
+    el.liveCard.addEventListener(ev, stopPress);
+  });
+
+  window.addEventListener("keydown", function (e) {
+    if (e.key === "Escape" && !el.helpLayer.hidden) { el.helpLayer.hidden = true; lockScroll(false); }
+  });
+  window.addEventListener("resize", function () { if (state.result && !el.screens.result.hidden) fitLiveCard(state.result); });
+
+  // boot
+  refreshHistory();
+})();
+</script>
+<script>
+// Attach PWA links at runtime (keeps the offline preview a single HTML file).
+(function () {
+  var manifest = document.createElement("link");
+  manifest.rel = "manifest";
+  manifest.href = "manifest.webmanifest";
+  document.head.appendChild(manifest);
+  var icon = document.createElement("link");
+  icon.rel = "apple-touch-icon";
+  icon.sizes = "180x180";
+  icon.href = "icons/apple-touch-icon.png";
+  document.head.appendChild(icon);
+})();
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', function () {
+    navigator.serviceWorker.register('./sw.js').catch(function () {});
+  });
+}
+</script>
+</body>
+</html>
